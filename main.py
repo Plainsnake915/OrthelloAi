@@ -1,4 +1,4 @@
-import sys
+import asyncio
 import time
 
 import pygame
@@ -31,14 +31,16 @@ class PygameOthello:
         pygame.init()
         pygame.display.set_caption("Othello")
         self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-        self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("Avenir Next", 22)
         self.small_font = pygame.font.SysFont("Avenir Next", 16)
         self.title_font = pygame.font.SysFont("Avenir Next", 30, bold=True)
         self.players = {"B": black_player, "W": white_player}
+        self._ai_task = None
+        self._generation = 0
         self.reset()
 
     def reset(self):
+        self._generation += 1
         self.game = OthelloModel()
         self.last_move = None
         self.status = "Black to move"
@@ -150,7 +152,14 @@ class PygameOthello:
             if self.game.current_player == player:
                 self.status = f"{'White' if other == 'W' else 'Black'} passed"
 
-    def run(self):
+    @staticmethod
+    def _choose_move(agent, game):
+        start = time.perf_counter()
+        move = agent.get_move(game)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return move, agent.nodes_visited, elapsed_ms
+
+    async def run(self):
         running = True
         while running:
             for event in pygame.event.get():
@@ -167,26 +176,34 @@ class PygameOthello:
             if not self.game.is_terminal():
                 player = self.game.current_player
                 agent = self.players[player]
-                if agent is not None:
+                if agent is not None and self._ai_task is None:
                     self.draw()
                     pygame.display.flip()
-                    start = time.perf_counter()
-                    move = agent.get_move(self.game)
-                    elapsed_ms = (time.perf_counter() - start) * 1000
-                    if move is not None:
-                        self._play_move(*move)
-                    self.status = f"{agent.nodes_visited} nodes · {elapsed_ms:.1f} ms"
+                    self._generation += 1
+                    self._ai_generation = self._generation
+                    search_state = self.game.clone()
+                    self._ai_task = asyncio.create_task(
+                        asyncio.to_thread(self._choose_move, agent, search_state)
+                    )
+
+            if self._ai_task is not None and self._ai_task.done():
+                move, nodes_visited, elapsed_ms = self._ai_task.result()
+                if self._ai_generation == self._generation and move is not None:
+                    self._play_move(*move)
+                    self.status = f"{nodes_visited} nodes · {elapsed_ms:.1f} ms"
+                self._ai_task = None
 
             self.draw()
             pygame.display.flip()
-            self.clock.tick(60)
+            await asyncio.sleep(1 / 60)
 
         pygame.quit()
-        sys.exit()
 
 
 if __name__ == "__main__":
-    PygameOthello(
-        black_player=None,
-        white_player=MinimaxAgent(player="W", depth=3),
-    ).run()
+    asyncio.run(
+        PygameOthello(
+            black_player=None,
+            white_player=MinimaxAgent(player="W", depth=3),
+        ).run()
+    )
