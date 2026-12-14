@@ -169,9 +169,12 @@ class PygameOthello:
                 self.status = f"{'White' if other == 'W' else 'Black'} passed"
 
     @staticmethod
-    def _choose_move(agent, game):
+    async def _choose_move(agent, game):
         start = time.perf_counter()
-        move = agent.get_move(game)
+        if isinstance(agent, MinimaxAgent):
+            move = await agent.get_move_async(game)
+        else:
+            move = agent.get_move(game)
         elapsed_ms = (time.perf_counter() - start) * 1000
         return move, agent.nodes_visited, elapsed_ms
 
@@ -199,7 +202,7 @@ class PygameOthello:
                     self._ai_generation = self._generation
                     search_state = self.game.clone()
                     self._ai_task = asyncio.create_task(
-                        asyncio.to_thread(self._choose_move, agent, search_state)
+                        self._choose_move(agent, search_state)
                     )
 
             if self._ai_task is not None and self._ai_task.done():
@@ -224,7 +227,7 @@ if __name__ == "__main__":
 
     # Change these two arguments to switch the players:
     black_player = None
-    white_player = MinimaxAgent(player="W", depth=3)
+    white_player = MinimaxAgent(player="W", depth=6)
 
     asyncio.run(
         PygameOthello(

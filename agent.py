@@ -1,3 +1,4 @@
+import asyncio
 import random
 import math
 
@@ -38,6 +39,26 @@ class MinimaxAgent:
             state = game.clone()
             state.make_move(*move, self.player)
             score = self._search(state, self.depth - 1, alpha, beta)
+            if score > best_score:
+                best_score, best_move = score, move
+            alpha = max(alpha, best_score)
+        return best_move
+
+    async def get_move_async(self, game):
+        self.nodes_visited = 0
+        if game.current_player != self.player:
+            return None
+        legal_moves = game.get_valid_moves(self.player)
+        if not legal_moves:
+            return None
+
+        best_move = legal_moves[0]
+        best_score = -math.inf
+        alpha, beta = -math.inf, math.inf
+        for move in legal_moves:
+            state = game.clone()
+            state.make_move(*move, self.player)
+            score = await self._search_async(state, self.depth - 1, alpha, beta)
             if score > best_score:
                 best_score, best_move = score, move
             alpha = max(alpha, best_score)
@@ -89,6 +110,46 @@ class MinimaxAgent:
             state = game.clone()
             state.make_move(*move, game.current_player)
             value = min(value, self._search(state, depth - 1, alpha, beta))
+            beta = min(beta, value)
+            if alpha >= beta:
+                break
+        return value
+
+    async def _search_async(self, game, depth, alpha, beta):
+        self.nodes_visited += 1
+        await asyncio.sleep(0)
+        if depth == 0 or game.is_terminal():
+            return self._evaluate(game)
+
+        maximizing = game.current_player == self.player
+        moves = game.get_valid_moves(game.current_player)
+        if not moves:
+            passed = game.clone()
+            passed.current_player = "W" if game.current_player == "B" else "B"
+            return await self._search_async(passed, depth - 1, alpha, beta)
+
+        if maximizing:
+            value = -math.inf
+            for move in moves:
+                state = game.clone()
+                state.make_move(*move, game.current_player)
+                value = max(
+                    value,
+                    await self._search_async(state, depth - 1, alpha, beta),
+                )
+                alpha = max(alpha, value)
+                if alpha >= beta:
+                    break
+            return value
+
+        value = math.inf
+        for move in moves:
+            state = game.clone()
+            state.make_move(*move, game.current_player)
+            value = min(
+                value,
+                await self._search_async(state, depth - 1, alpha, beta),
+            )
             beta = min(beta, value)
             if alpha >= beta:
                 break
