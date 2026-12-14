@@ -1,3 +1,4 @@
+import random
 import math
 
 
@@ -58,7 +59,7 @@ class MinimaxAgent:
         mobility = len(game.get_valid_moves(self.player)) - len(game.get_valid_moves(opponent))
         scores = game.get_score()
         disc_difference = scores[self.player] - scores[opponent]
-        return positional + mobility * 4 + disc_difference
+        return positional + disc_difference
 
     def _search(self, game, depth, alpha, beta):
         self.nodes_visited += 1
@@ -92,3 +93,16 @@ class MinimaxAgent:
             if alpha >= beta:
                 break
         return value
+
+
+class RandomBot:
+    def __init__(self, name="RandomBot", player=None):
+        self.name = name
+        self.player = player
+        self.nodes_visited = 1
+
+    def get_move(self, game):
+        if game.current_player != self.player:
+            return None
+        moves = game.get_valid_moves(self.player)
+        return random.choice(moves) if moves else None

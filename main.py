@@ -3,11 +3,11 @@ import time
 
 import pygame
 
-from agent import MinimaxAgent
+from agent import MinimaxAgent, RandomBot
 from model import OthelloModel
 
 
-WINDOW_WIDTH = 900
+WINDOW_WIDTH = 1080
 WINDOW_HEIGHT = 720
 BOARD_SIZE = 640
 BOARD_LEFT = 24
@@ -40,10 +40,27 @@ class PygameOthello:
         self.reset()
 
     def reset(self):
-        self._generation += 1
+        self._invalidate_ai_search()
         self.game = OthelloModel()
         self.last_move = None
         self.status = "Black to move"
+
+    def _invalidate_ai_search(self):
+        self._generation += 1
+        if self._ai_task is not None:
+            self._ai_task.cancel()
+            self._ai_task = None
+
+    def _player_label(self, mark):
+        player = self.players[mark]
+        if player is None:
+            return "Human"
+        if isinstance(player, RandomBot):
+            return "Random Bot"
+        if isinstance(player, MinimaxAgent):
+            return f"AI · depth {player.depth}"
+        return player.__class__.__name__
+
 
     def _label(self, text, position, color=TEXT, font=None):
         image = (font or self.font).render(text, True, color)
@@ -113,8 +130,7 @@ class PygameOthello:
             accent = TEXT
         self._label(turn_text, (PANEL_LEFT + 28, 285), accent, self.title_font)
 
-        active = self.players[turn]
-        player_text = "Human" if active is None else f"AI · depth {active.depth}"
+        player_text = self._player_label(turn)
         self._label(f"Player: {player_text}", (PANEL_LEFT + 28, 333), MUTED, self.small_font)
         self._label(self.status, (PANEL_LEFT + 28, 358), MUTED, self.small_font)
 
@@ -201,9 +217,18 @@ class PygameOthello:
 
 
 if __name__ == "__main__":
+    # Player options:
+    # Human:       None
+    # Random bot:  RandomBot(player="B") or RandomBot(player="W")
+    # AI bot:      MinimaxAgent(player="B", depth=3) or MinimaxAgent(player="W", depth=3)
+
+    # Change these two arguments to switch the players:
+    black_player = None
+    white_player = MinimaxAgent(player="W", depth=6)
+
     asyncio.run(
         PygameOthello(
-            black_player=None,
-            white_player=MinimaxAgent(player="W", depth=3),
+            black_player=black_player,
+            white_player=white_player,
         ).run()
     )
