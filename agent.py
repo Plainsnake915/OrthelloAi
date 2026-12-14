@@ -56,10 +56,10 @@ class MinimaxAgent:
             for row, cells in enumerate(game.grid)
             for col, cell in enumerate(cells)
         )
-        mobility = len(game.get_valid_moves(self.player)) - len(game.get_valid_moves(opponent))
+        mobility = len(game.get_valid_moves(opponent)) - len(game.get_valid_moves(self.player)) 
         scores = game.get_score()
         disc_difference = scores[self.player] - scores[opponent]
-        return positional + disc_difference
+        return positional + disc_difference - 5*mobility
 
     def _search(self, game, depth, alpha, beta):
         self.nodes_visited += 1
