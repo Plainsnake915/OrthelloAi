@@ -227,7 +227,7 @@ if __name__ == "__main__":
 
     # Change these two arguments to switch the players:
     black_player = None
-    white_player = MinimaxAgent(player="W", depth=6)
+    white_player = MinimaxAgent(player="W", depth=3)
 
     asyncio.run(
         PygameOthello(
